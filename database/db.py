@@ -2,13 +2,12 @@
 import sqlite3
 import os
 
-# Database file path
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATABASE_PATH = os.path.join(BASE_DIR, "foodconnect.db")
 
 
 def get_db_connection():
-    connection = sqlite3.connect(DATABASE_PATH)
+    connection = sqlite3.connect(DATABASE_PATH, timeout=10)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
     return connection
@@ -18,7 +17,6 @@ def create_tables():
     connection = get_db_connection()
     cursor = connection.cursor()
 
-    # Users table
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS users (
             user_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -30,7 +28,6 @@ def create_tables():
         )
     """)
 
-    # Food listings table
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS food_listings (
             food_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -46,7 +43,6 @@ def create_tables():
         )
     """)
 
-    # Food requests table
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS food_requests (
             request_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -60,10 +56,29 @@ def create_tables():
         )
     """)
 
+    columns = [
+        row["name"]
+        for row in cursor.execute(
+            "PRAGMA table_info(food_listings)"
+        ).fetchall()
+    ]
+
+    if "available_until" not in columns:
+        cursor.execute("""
+            ALTER TABLE food_listings
+            ADD COLUMN available_until TEXT
+        """)
+
+        cursor.execute("""
+            UPDATE food_listings
+            SET available_until = expiry_date || 'T23:59'
+            WHERE available_until IS NULL
+        """)
+
     connection.commit()
     connection.close()
 
 
 if __name__ == "__main__":
     create_tables()
-    print("FoodConnect database and tables created successfully!")
+    print("FoodConnect database is ready.")

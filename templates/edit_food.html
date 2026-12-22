@@ -1,0 +1,66 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edit Food Donation - FoodConnect</title>
+</head>
+<body>
+
+    <h1>Edit Food Donation</h1>
+
+    <form method="POST">
+
+        <label>Food Name:</label>
+        <input
+            type="text"
+            name="food_name"
+            value="{{ food['food_name'] }}"
+            required
+        >
+        <br><br>
+
+        <label>Quantity:</label>
+        <input
+            type="number"
+            name="quantity"
+            step="0.01"
+            min="0.01"
+            value="{{ food['quantity'] }}"
+            required
+        >
+        <br><br>
+
+        <label>Description:</label>
+        <textarea name="food_description">{{ food['food_description'] or '' }}</textarea>
+        <br><br>
+
+        <label>Pickup Location:</label>
+        <input
+            type="text"
+            name="pickup_location"
+            value="{{ food['pickup_location'] }}"
+            required
+        >
+        <br><br>
+
+        <label>Available Until (Indian Standard Time - IST):</label>
+        <input
+            type="datetime-local"
+            name="available_until"
+            value="{{ food['available_until'] or (food['expiry_date'] ~ 'T23:59') }}"
+            min="{{ now }}"
+            required
+        >
+        <br><br>
+
+        <button type="submit">Update Donation</button>
+
+    </form>
+
+    <br>
+    <a href="{{ url_for('my_donations') }}">Back to My Donations</a>
+
+</body>
+</html>
