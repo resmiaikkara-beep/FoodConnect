@@ -420,6 +420,55 @@ def delete_food(food_id):
     return redirect(url_for("my_donations"))
 
 
+@app.route("/browse_food", methods=["GET"])
+def browse_food():
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    user = get_current_user()
+    if user is None or user["role"] not in ("Receiver", "Both"):
+        flash("Receiver access is required.")
+        return redirect(url_for("dashboard"))
+
+    search_name = request.args.get("food_name", "").strip()
+    search_location = request.args.get("location", "").strip()
+
+    current_time = india_now().strftime("%Y-%m-%dT%H:%M")
+
+    query = """
+        SELECT food_listings.*, users.name AS donor_name
+        FROM food_listings
+        JOIN users ON users.user_id = food_listings.donor_id
+        WHERE food_listings.status = 'Available'
+          AND COALESCE(
+                food_listings.available_until,
+                food_listings.expiry_date || 'T23:59'
+              ) >= ?
+    """
+    parameters = [current_time]
+
+    if search_name:
+        query += " AND food_listings.food_name LIKE ?"
+        parameters.append(f"%{search_name}%")
+
+    if search_location:
+        query += " AND food_listings.pickup_location LIKE ?"
+        parameters.append(f"%{search_location}%")
+
+    query += " ORDER BY food_listings.food_id DESC"
+
+    connection = get_db_connection()
+    foods = connection.execute(query, parameters).fetchall()
+    connection.close()
+
+    return render_template(
+        "browse_food.html",
+        foods=foods,
+        search_name=search_name,
+        search_location=search_location
+    )
+
+
 if __name__ == "__main__":
     create_tables()
     app.run(debug=True)

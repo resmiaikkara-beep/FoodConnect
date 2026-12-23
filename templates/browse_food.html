@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Browse Food - FoodConnect</title>
+</head>
+<body>
+    <h1>Available Food Donations</h1>
+
+    <form method="GET" action="{{ url_for('browse_food') }}">
+        <label for="food_name">Search Food:</label>
+        <input
+            type="text"
+            id="food_name"
+            name="food_name"
+            value="{{ search_name }}"
+            placeholder="Enter food name"
+        >
+
+        <label for="location">Pickup Location:</label>
+        <input
+            type="text"
+            id="location"
+            name="location"
+            value="{{ search_location }}"
+            placeholder="Enter location"
+        >
+
+        <button type="submit">Search</button>
+        <a href="{{ url_for('browse_food') }}">Clear</a>
+    </form>
+
+    <hr>
+
+    {% if foods %}
+        {% for food in foods %}
+            <div>
+                <h3>{{ food["food_name"] }}</h3>
+                <p>Quantity: {{ food["quantity"] }}</p>
+                <p>Description: {{ food["food_description"] or "Not provided" }}</p>
+                <p>Pickup Location: {{ food["pickup_location"] }}</p>
+                <p>Donor: {{ food["donor_name"] }}</p>
+                <p>
+                    Available Until:
+                    {{ (food["available_until"] or (food["expiry_date"] ~ "T23:59")).replace("T", " ") }}
+                    IST
+                </p>
+            </div>
+            <hr>
+        {% endfor %}
+    {% else %}
+        <p>No available food donations found.</p>
+    {% endif %}
+
+    <p><a href="{{ url_for('dashboard') }}">Back to Dashboard</a></p>
+    <p><a href="{{ url_for('logout') }}">Logout</a></p>
+</body>
+</html>
