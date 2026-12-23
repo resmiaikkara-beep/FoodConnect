@@ -1,4 +1,3 @@
-
 import sqlite3
 import os
 
@@ -57,18 +56,14 @@ def create_tables():
     """)
 
     columns = [
-        row["name"]
-        for row in cursor.execute(
+        row["name"] for row in cursor.execute(
             "PRAGMA table_info(food_listings)"
         ).fetchall()
     ]
-
     if "available_until" not in columns:
         cursor.execute("""
-            ALTER TABLE food_listings
-            ADD COLUMN available_until TEXT
+            ALTER TABLE food_listings ADD COLUMN available_until TEXT
         """)
-
         cursor.execute("""
             UPDATE food_listings
             SET available_until = expiry_date || 'T23:59'

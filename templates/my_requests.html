@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Food Requests - FoodConnect</title>
+</head>
+<body>
+    <h1>My Food Requests</h1>
+
+    {% for item in requests_list %}
+        <section>
+            <h3>{{ item["food_name"] }}</h3>
+            <p>Donor: {{ item["donor_name"] }}</p>
+            <p>Pickup location: {{ item["pickup_location"] }}</p>
+            <p>Requested quantity: {{ item["requested_quantity"] }}</p>
+            <p>Requested on: {{ item["requested_at"] }}</p>
+            <p>Request status: <strong>{{ item["request_status"] }}</strong></p>
+        </section>
+        <hr>
+    {% else %}
+        <p>You have not sent any food requests yet.</p>
+    {% endfor %}
+
+    <p><a href="{{ url_for('browse_food') }}">Browse More Food</a></p>
+    <p><a href="{{ url_for('dashboard') }}">Back to Dashboard</a></p>
+</body>
+</html>
