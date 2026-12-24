@@ -35,6 +35,28 @@ def parse_availability(value):
         return None
 
 
+def ensure_food_listing_columns():
+    """Add the handover field safely to existing databases."""
+    connection = get_db_connection()
+    try:
+        columns = {
+            row["name"]
+            for row in connection.execute("PRAGMA table_info(food_listings)").fetchall()
+        }
+        if "delivery_option" not in columns:
+            connection.execute(
+                "ALTER TABLE food_listings ADD COLUMN delivery_option TEXT DEFAULT 'Self Pickup'"
+            )
+        connection.execute("""
+            UPDATE food_listings
+            SET delivery_option = 'Self Pickup'
+            WHERE delivery_option IS NULL OR TRIM(delivery_option) = ''
+        """)
+        connection.commit()
+    finally:
+        connection.close()
+
+
 def get_current_user():
     if "user_id" not in session:
         return None
@@ -158,6 +180,7 @@ def add_food():
         quantity_text = request.form.get("quantity", "").strip()
         description = request.form.get("food_description", "").strip()
         pickup_location = request.form.get("pickup_location", "").strip()
+        delivery_option = request.form.get("delivery_option", "Self Pickup").strip()
         available_until_text = request.form.get("available_until", "")
 
         try:
@@ -169,6 +192,10 @@ def add_food():
             return redirect(url_for("add_food"))
 
         selected_time = parse_availability(available_until_text)
+        if delivery_option not in ("Self Pickup", "Donor Delivery"):
+            flash("Please select a valid pickup or delivery option.")
+            return redirect(url_for("add_food"))
+
         if not all([food_name, pickup_location, selected_time]):
             flash("Please enter valid food details and future availability time.")
             return redirect(url_for("add_food"))
@@ -180,12 +207,13 @@ def add_food():
             connection.execute("""
                 INSERT INTO food_listings (
                     donor_id, food_name, quantity, food_description,
-                    pickup_location, expiry_date, status, available_until
+                    pickup_location, expiry_date, status, available_until,
+                    delivery_option
                 )
-                VALUES (?, ?, ?, ?, ?, ?, 'Available', ?)
+                VALUES (?, ?, ?, ?, ?, ?, 'Available', ?, ?)
             """, (
                 session["user_id"], food_name, quantity, description,
-                pickup_location, expiry_date, available_until
+                pickup_location, expiry_date, available_until, delivery_option
             ))
             connection.commit()
             flash("Food donation added successfully.")
@@ -209,11 +237,19 @@ def my_donations():
         return redirect(url_for("dashboard"))
 
     connection = get_db_connection()
+    now_text = india_now().strftime("%Y-%m-%dT%H:%M")
     foods = connection.execute("""
-        SELECT * FROM food_listings
+        SELECT *,
+               CASE
+                   WHEN status = 'Available'
+                        AND COALESCE(available_until, expiry_date || 'T23:59') < ?
+                   THEN 'Expired'
+                   ELSE status
+               END AS display_status
+        FROM food_listings
         WHERE donor_id = ?
         ORDER BY food_id DESC
-    """, (session["user_id"],)).fetchall()
+    """, (now_text, session["user_id"])).fetchall()
     connection.close()
     return render_template("my_donations.html", foods=foods)
 
@@ -241,6 +277,7 @@ def edit_food(food_id):
         quantity_text = request.form.get("quantity", "").strip()
         description = request.form.get("food_description", "").strip()
         pickup_location = request.form.get("pickup_location", "").strip()
+        delivery_option = request.form.get("delivery_option", "Self Pickup").strip()
         available_until_text = request.form.get("available_until", "")
 
         try:
@@ -253,6 +290,11 @@ def edit_food(food_id):
             return redirect(url_for("edit_food", food_id=food_id))
 
         selected_time = parse_availability(available_until_text)
+        if delivery_option not in ("Self Pickup", "Donor Delivery"):
+            connection.close()
+            flash("Please select a valid pickup or delivery option.")
+            return redirect(url_for("edit_food", food_id=food_id))
+
         if not all([food_name, pickup_location, selected_time]):
             connection.close()
             flash("Please enter valid food details and availability time.")
@@ -261,13 +303,14 @@ def edit_food(food_id):
         connection.execute("""
             UPDATE food_listings
             SET food_name = ?, quantity = ?, food_description = ?,
-                pickup_location = ?, expiry_date = ?, available_until = ?
+                pickup_location = ?, expiry_date = ?, available_until = ?,
+                delivery_option = ?
             WHERE food_id = ? AND donor_id = ?
         """, (
             food_name, quantity, description, pickup_location,
             selected_time.strftime("%Y-%m-%d"),
             selected_time.strftime("%Y-%m-%dT%H:%M"),
-            food_id, session["user_id"]
+            delivery_option, food_id, session["user_id"]
         ))
         connection.commit()
         connection.close()
@@ -427,7 +470,7 @@ def my_requests():
     connection = get_db_connection()
     requests_list = connection.execute("""
         SELECT fr.*, fl.food_name, fl.pickup_location,
-               u.name AS donor_name
+               fl.delivery_option, u.name AS donor_name
         FROM food_requests fr
         JOIN food_listings fl ON fl.food_id = fr.food_id
         JOIN users u ON u.user_id = fl.donor_id
@@ -450,7 +493,8 @@ def manage_requests():
     connection = get_db_connection()
     requests_list = connection.execute("""
         SELECT fr.*, fl.food_name, fl.quantity AS available_quantity,
-               fl.status AS food_status, u.name AS receiver_name
+               fl.status AS food_status, fl.delivery_option,
+               u.name AS receiver_name
         FROM food_requests fr
         JOIN food_listings fl ON fl.food_id = fr.food_id
         JOIN users u ON u.user_id = fr.receiver_id
@@ -539,4 +583,5 @@ def update_request(request_id, action):
 
 if __name__ == "__main__":
     create_tables()
+    ensure_food_listing_columns()
     app.run(debug=True)
