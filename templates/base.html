@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}FoodConnect{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+<nav class="navbar">
+    <a href="{{ url_for('home') }}" class="brand"><span class="brand-icon">🥗</span><span>FoodConnect</span></a>
+    <div class="nav-links">
+        {% if session.get('user_id') %}
+            <a href="{{ url_for('dashboard') }}">Dashboard</a>
+            <a class="nav-cta" href="{{ url_for('logout') }}">Logout</a>
+        {% else %}
+            <a href="{{ url_for('login') }}">Login</a>
+            <a class="nav-cta" href="{{ url_for('register') }}">Register</a>
+        {% endif %}
+    </div>
+</nav>
+{% with messages = get_flashed_messages() %}
+    {% if messages %}
+    <div class="flash-wrap">
+        {% for message in messages %}<div class="flash-message">{{ message }}</div>{% endfor %}
+    </div>
+    {% endif %}
+{% endwith %}
+<main class="page-content">{% block content %}{% endblock %}</main>
+<footer class="site-footer">
+    <div class="footer-brand">🥗 FoodConnect</div>
+    <p>Share Food. Spread Happiness.</p>
+    <small>© 2026 FoodConnect. Building a community with less food waste.</small>
+</footer>
+</body>
+</html>

@@ -1,52 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Donate Food | FoodConnect{% endblock %}
+{% block content %}
+<section class="form-page">
+    <div class="form-panel">
+        <span class="eyebrow">Make a difference</span>
+        <h1>Donate Food</h1>
+        <p class="muted">Share the details of the surplus food you would like to donate.</p>
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Add Food Donation - FoodConnect</title>
-</head>
-<body>
+        <form method="POST" action="{{ url_for('add_food') }}" class="form-stack">
+            <label for="food_name">Food name</label>
+            <input id="food_name" type="text" name="food_name" required>
 
-    <h1>Add Food Donation</h1>
+            <label for="quantity">Quantity</label>
+            <input id="quantity" type="number" name="quantity" min="0.01" step="any" required>
 
-    <form method="POST" action="{{ url_for('add_food') }}">
+            <label for="food_description">Description</label>
+            <textarea id="food_description" name="food_description" rows="4" placeholder="Add food details"></textarea>
 
-        <label>Food Name:</label>
-        <input type="text" name="food_name" required>
-        <br><br>
+            <label for="pickup_location">Pickup location</label>
+            <input id="pickup_location" type="text" name="pickup_location" required>
 
-        <label>Quantity:</label>
-        <input type="number" name="quantity" step="0.01" min="0.01" required>
-        <br><br>
+            <label for="delivery_option">Handover option</label>
+            <select id="delivery_option" name="delivery_option" required>
+                <option value="Self Pickup">Self Pickup</option>
+                <option value="Donor Delivery">Donor Delivery</option>
+            </select>
 
-        <label>Description:</label>
-        <textarea name="food_description"></textarea>
-        <br><br>
+            <label for="available_until">Available until</label>
+            <input id="available_until" type="datetime-local" name="available_until" min="{{ now }}" required>
 
-        <label>Pickup Location:</label>
-        <input type="text" name="pickup_location" required>
-        <br><br>
-
-        <label>Available Until (Indian Standard Time - IST):</label>
-        <input
-            type="datetime-local"
-            name="available_until"
-            min="{{ now }}"
-            required
-        >
-        <br>
-        <small>Time should be entered in Indian Standard Time (IST).</small>
-        <br><br>
-
-        <button type="submit">Submit Donation</button>
-
-    </form>
-
-    <br>
-    <a href="{{ url_for('my_donations') }}">My Donations</a>
-    <br>
-    <a href="{{ url_for('dashboard') }}">Back to Dashboard</a>
-
-</body>
-</html>
+            <button class="btn btn-primary" type="submit">Submit Donation</button>
+            <a class="text-link" href="{{ url_for('dashboard') }}">Back to Dashboard</a>
+        </form>
+    </div>
+</section>
+{% endblock %}

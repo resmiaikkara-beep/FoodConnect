@@ -1,32 +1,22 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FoodConnect - Dashboard</title>
-</head>
-<body>
-    <h1>Welcome to FoodConnect!</h1>
-    <h2>Hello, {{ session.get('name', 'User') }}!</h2>
-    <p>Welcome to your FoodConnect dashboard.</p>
-    <hr>
-    <h3>Dashboard</h3>
-
-    {% if session.get('role') in ['Donor', 'Both'] %}
-        <h3>Donor Services</h3>
-        <p><a href="{{ url_for('add_food') }}">Add Food Donation</a></p>
-        <p><a href="{{ url_for('my_donations') }}">My Donations</a></p>
-        <p><a href="{{ url_for('manage_requests') }}">Manage Food Requests</a></p>
-    {% endif %}
-
-    {% if session.get('role') in ['Receiver', 'Both'] %}
-        <h3>Receiver Services</h3>
-        <p><a href="{{ url_for('browse_food') }}">Browse Available Food</a></p>
-        <p><a href="{{ url_for('my_requests') }}">My Food Requests</a></p>
-    {% endif %}
-
-    <hr>
-    <p><a href="{{ url_for('home') }}">Home</a></p>
-    <p><a href="{{ url_for('logout') }}">Logout</a></p>
-</body>
-</html>
+{% extends "base.html" %}
+{% block title %}Dashboard | FoodConnect{% endblock %}
+{% block content %}
+<section class="dashboard-wrap">
+    <div class="page-heading">
+        <span class="eyebrow">Your workspace</span>
+        <h1>Welcome, {{ session.get('name', 'User') }}!</h1>
+        <p>Choose what you would like to do today.</p>
+    </div>
+    <div class="dashboard-grid">
+        {% if session.get('role') in ['Donor', 'Both'] %}
+        <a class="dashboard-card" href="{{ url_for('add_food') }}"><span class="dash-icon">🍱</span><h3>Donate Food</h3><p>Add a new food donation for others.</p><span class="card-link">Open page →</span></a>
+        <a class="dashboard-card" href="{{ url_for('my_donations') }}"><span class="dash-icon">📦</span><h3>My Donations</h3><p>View and manage your food listings.</p><span class="card-link">Open page →</span></a>
+        <a class="dashboard-card" href="{{ url_for('manage_requests') }}"><span class="dash-icon">📋</span><h3>Manage Requests</h3><p>Review and respond to receiver requests.</p><span class="card-link">Open page →</span></a>
+        {% endif %}
+        {% if session.get('role') in ['Receiver', 'Both'] %}
+        <a class="dashboard-card" href="{{ url_for('browse_food') }}"><span class="dash-icon">🔎</span><h3>Browse Food</h3><p>Explore food currently available nearby.</p><span class="card-link">Open page →</span></a>
+        <a class="dashboard-card" href="{{ url_for('my_requests') }}"><span class="dash-icon">📝</span><h3>My Requests</h3><p>Track the status of your food requests.</p><span class="card-link">Open page →</span></a>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

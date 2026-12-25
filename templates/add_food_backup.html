@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Add Food Donation - FoodConnect</title>
+</head>
+<body>
+    <h1>Add Food Donation</h1>
+    <form method="POST" action="{{ url_for('add_food') }}">
+        <label>Food Name:</label>
+        <input type="text" name="food_name" required>
+        <br><br>
+
+        <label>Quantity:</label>
+        <input type="number" name="quantity" step="0.01" min="0.01" required>
+        <br><br>
+
+        <label>Description:</label>
+        <textarea name="food_description"></textarea>
+        <br><br>
+
+        <label>Pickup Location:</label>
+        <input type="text" name="pickup_location" required>
+        <br><br>
+
+        <label>Food Handover Option:</label>
+        <select name="delivery_option" required>
+            <option value="Self Pickup">Receiver will collect (Self Pickup)</option>
+            <option value="Donor Delivery">Donor will deliver</option>
+        </select>
+        <br><br>
+
+        <label>Available Until (Indian Standard Time - IST):</label>
+        <input type="datetime-local" name="available_until" min="{{ now }}" required>
+        <br>
+        <small>Time should be entered in Indian Standard Time (IST).</small>
+        <br><br>
+
+        <button type="submit">Submit Donation</button>
+    </form>
+    <br>
+    <a href="{{ url_for('my_donations') }}">My Donations</a><br>
+    <a href="{{ url_for('dashboard') }}">Back to Dashboard</a>
+</body>
+</html>

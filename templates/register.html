@@ -1,40 +1,29 @@
-
-<!DOCTYPE html>
-<html>
-<head>
-    <title>FoodConnect - Register</title>
-</head>
-<body>
-    <h2>Create Account</h2>
-
-    {% with messages = get_flashed_messages() %}
-        {% for message in messages %}
-            <p>{{ message }}</p>
-        {% endfor %}
-    {% endwith %}
-
-    <form method="POST">
-        <input type="text" name="name" placeholder="Full Name" required>
-        <br><br>
-
-        <input type="email" name="email" placeholder="Email" required>
-        <br><br>
-
-        <input type="password" name="password"
-               placeholder="Password (minimum 8 characters)" required>
-        <br><br>
-
-        <select name="role" required>
-            <option value="">Select Role</option>
-            <option value="Donor">Donor</option>
-            <option value="Receiver">Receiver</option>
-            <option value="Both">Both</option>
-        </select>
-        <br><br>
-
-        <button type="submit">Register</button>
-    </form>
-
-    <p>Already registered? <a href="/login">Login</a></p>
-</body>
-</html>
+{% extends "base.html" %}
+{% block title %}Register | FoodConnect{% endblock %}
+{% block content %}
+<section class="auth-shell">
+    <div class="auth-card">
+        <div class="auth-icon">🌱</div>
+        <span class="eyebrow">Be part of the change</span>
+        <h1>Create your account</h1>
+        <p class="muted">Join FoodConnect as a donor, receiver, or both.</p>
+        <form method="POST" action="{{ url_for('register') }}" class="form-stack">
+            <label for="name">Full name</label>
+            <input id="name" type="text" name="name" placeholder="Enter your name" required>
+            <label for="email">Email address</label>
+            <input id="email" type="email" name="email" placeholder="Enter your email" required>
+            <label for="password">Password</label>
+            <input id="password" type="password" name="password" placeholder="Create a password" required>
+            <label for="role">Account type</label>
+            <select id="role" name="role" required>
+                <option value="" disabled selected>Select account type</option>
+                <option value="Donor">Donor</option>
+                <option value="Receiver">Receiver</option>
+                <option value="Both">Both</option>
+            </select>
+            <button class="btn btn-primary btn-full" type="submit">Create Account</button>
+        </form>
+        <p class="auth-bottom">Already registered? <a href="{{ url_for('login') }}">Login</a></p>
+    </div>
+</section>
+{% endblock %}

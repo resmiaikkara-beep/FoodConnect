@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Food Requests - FoodConnect</title>
+</head>
+<body>
+    <h1>Food Requests for My Donations</h1>
+
+    {% for item in requests_list %}
+        <section>
+            <h3>{{ item["food_name"] }}</h3>
+            <p>Receiver: {{ item["receiver_name"] }}</p>
+            <p>Requested quantity: {{ item["requested_quantity"] }}</p>
+            <p>Currently available quantity: {{ item["available_quantity"] }}</p>
+            <p>Handover option:
+                {% if item["delivery_option"] == "Donor Delivery" %}
+                    Donor will deliver
+                {% else %}
+                    Receiver will collect (Self Pickup)
+                {% endif %}
+            </p>
+            <p>Request date: {{ item["requested_at"] }}</p>
+            <p>Status: <strong>{{ item["request_status"] }}</strong></p>
+
+            {% if item["request_status"] == "Pending" %}
+                <form method="POST"
+                      action="{{ url_for('update_request', request_id=item['request_id'], action='approve') }}">
+                    <button type="submit">Approve</button>
+                </form>
+                <form method="POST"
+                      action="{{ url_for('update_request', request_id=item['request_id'], action='reject') }}">
+                    <button type="submit">Reject</button>
+                </form>
+            {% endif %}
+        </section>
+        <hr>
+    {% else %}
+        <p>No food requests received yet.</p>
+    {% endfor %}
+
+    <p><a href="{{ url_for('dashboard') }}">Back to Dashboard</a></p>
+</body>
+</html>

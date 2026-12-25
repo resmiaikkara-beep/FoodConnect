@@ -1,69 +1,45 @@
-
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>My Donations - FoodConnect</title>
-</head>
-<body>
-
-    <h1>My Food Donations</h1>
+{% extends "base.html" %}
+{% block title %}My Donations | FoodConnect{% endblock %}
+{% block content %}
+<section class="content-wrap">
+    <div class="page-heading">
+        <span class="eyebrow">Donor workspace</span>
+        <h1>My Donations</h1>
+        <p>View and manage the food you have shared.</p>
+        <a class="btn btn-primary" href="{{ url_for('add_food') }}">+ Add Food</a>
+    </div>
 
     {% if foods %}
-
+    <div class="listing-grid">
         {% for food in foods %}
+        <article class="listing-card">
+            <div class="listing-top"><span class="status-pill">{{ food.display_status }}</span></div>
+            <h3>{{ food.food_name }}</h3>
+            <p>{{ food.food_description or 'No description provided.' }}</p>
+            <div class="detail-line"><strong>Quantity:</strong> {{ food.quantity }}</div>
+            <div class="detail-line"><strong>Location:</strong> {{ food.pickup_location }}</div>
+            <div class="detail-line"><strong>Handover:</strong> {{ food.delivery_option }}</div>
+            <div class="detail-line"><strong>Available until:</strong> {{ food.available_until or food.expiry_date }}</div>
 
-            <div>
-                <h3>{{ food["food_name"] }}</h3>
-
-                <p>Quantity: {{ food["quantity"] }}</p>
-
-                <p>Description: {{ food["food_description"] }}</p>
-
-                <p>Pickup Location: {{ food["pickup_location"] }}</p>
-
-                <p>
-                    Available Until:
-                    {{ (food["available_until"] or (food["expiry_date"] ~ "T23:59")).replace("T", " ") }}
-                    IST
-                </p>
-
-                <p>Status: {{ food["status"] }}</p>
-
-                <a href="{{ url_for('edit_food', food_id=food['food_id']) }}">
-                    Edit
-                </a>
-
-                <form
-                    action="{{ url_for('toggle_food_status', food_id=food['food_id']) }}"
-                    method="POST"
-                >
-                    <button type="submit">Change Availability</button>
+            <div class="card-actions">
+                <a class="btn btn-outline btn-small" href="{{ url_for('edit_food', food_id=food.food_id) }}">Edit</a>
+                <form method="POST" action="{{ url_for('toggle_food_status', food_id=food.food_id) }}">
+                    <button class="btn btn-secondary btn-small" type="submit">Toggle Availability</button>
                 </form>
-
-                <form
-                    action="{{ url_for('delete_food', food_id=food['food_id']) }}"
-                    method="POST"
-                    onsubmit="return confirm('Are you sure you want to delete this donation?');"
-                >
-                    <button type="submit">Delete</button>
+                <form method="POST" action="{{ url_for('delete_food', food_id=food.food_id) }}" onsubmit="return confirm('Delete this donation?');">
+                    <button class="btn btn-danger btn-small" type="submit">Delete</button>
                 </form>
             </div>
-
-            <hr>
-
+        </article>
         {% endfor %}
-
+    </div>
     {% else %}
-
-        <p>No food donations found.</p>
-
+    <div class="empty-state">
+        <span>🍃</span>
+        <h3>No donations yet</h3>
+        <p>Your food donations will appear here.</p>
+        <a class="btn btn-primary" href="{{ url_for('add_food') }}">Donate Food</a>
+    </div>
     {% endif %}
-
-    <a href="{{ url_for('add_food') }}">Add New Donation</a>
-    <br>
-    <a href="{{ url_for('dashboard') }}">Back to Dashboard</a>
-
-</body>
-</html>
+</section>
+{% endblock %}

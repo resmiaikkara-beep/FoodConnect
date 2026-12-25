@@ -70,6 +70,17 @@ def create_tables():
             WHERE available_until IS NULL
         """)
 
+    columns = [
+        row["name"] for row in cursor.execute(
+            "PRAGMA table_info(food_listings)"
+        ).fetchall()
+    ]
+    if "delivery_option" not in columns:
+        cursor.execute("""
+            ALTER TABLE food_listings
+            ADD COLUMN delivery_option TEXT NOT NULL DEFAULT 'Self Pickup'
+        """)
+
     connection.commit()
     connection.close()
 

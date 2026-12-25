@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FoodConnect - Dashboard</title>
+</head>
+<body>
+    <h1>Welcome to FoodConnect!</h1>
+    <h2>Hello, {{ session.get('name', 'User') }}!</h2>
+    <p>Welcome to your FoodConnect dashboard.</p>
+    <hr>
+    <h3>Dashboard</h3>
+
+    {% if session.get('role') in ['Donor', 'Both'] %}
+        <h3>Donor Services</h3>
+        <p><a href="{{ url_for('add_food') }}">Add Food Donation</a></p>
+        <p><a href="{{ url_for('my_donations') }}">My Donations</a></p>
+        <p><a href="{{ url_for('manage_requests') }}">Manage Food Requests</a></p>
+    {% endif %}
+
+    {% if session.get('role') in ['Receiver', 'Both'] %}
+        <h3>Receiver Services</h3>
+        <p><a href="{{ url_for('browse_food') }}">Browse Available Food</a></p>
+        <p><a href="{{ url_for('my_requests') }}">My Food Requests</a></p>
+    {% endif %}
+
+    <hr>
+    <p><a href="{{ url_for('home') }}">Home</a></p>
+    <p><a href="{{ url_for('logout') }}">Logout</a></p>
+</body>
+</html>
