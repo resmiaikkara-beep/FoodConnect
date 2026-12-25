@@ -1,28 +1,53 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>My Food Requests - FoodConnect</title>
-</head>
-<body>
-    <h1>My Food Requests</h1>
+{% extends "base.html" %}
+{% block title %}My Requests | FoodConnect{% endblock %}
+{% block content %}
+<section class="content-wrap">
+    <div class="page-heading">
+        <span class="eyebrow">Receiver workspace</span>
+        <h1>My Food Requests</h1>
+        <p>Track your requests and confirm when food is received or collected.</p>
+        <a class="btn btn-primary" href="{{ url_for('browse_food') }}">Browse Food</a>
+    </div>
 
-    {% for item in requests_list %}
-        <section>
-            <h3>{{ item["food_name"] }}</h3>
-            <p>Donor: {{ item["donor_name"] }}</p>
-            <p>Pickup location: {{ item["pickup_location"] }}</p>
-            <p>Requested quantity: {{ item["requested_quantity"] }}</p>
-            <p>Requested on: {{ item["requested_at"] }}</p>
-            <p>Request status: <strong>{{ item["request_status"] }}</strong></p>
-        </section>
-        <hr>
+    {% if requests_list %}
+    <div class="listing-grid">
+        {% for item in requests_list %}
+        <article class="listing-card">
+            <span class="status-pill">{{ item.request_status }}</span>
+            <h3>{{ item.food_name }}</h3>
+            <div class="detail-line"><strong>Donor:</strong> {{ item.donor_name }}</div>
+            <div class="detail-line"><strong>Location:</strong> {{ item.pickup_location }}</div>
+            <div class="detail-line"><strong>Handover:</strong> {{ item.delivery_option }}</div>
+            <div class="detail-line"><strong>Quantity requested:</strong> {{ item.requested_quantity }}</div>
+            <div class="detail-line"><strong>Requested at:</strong> {{ item.requested_at }}</div>
+
+            {% if item.request_status == 'Approved' and item.delivery_option == 'Self Pickup' %}
+            <p class="detail-line">After collecting the food, confirm the pickup below.</p>
+            <form method="POST" action="{{ url_for('confirm_handover', request_id=item.request_id, action='mark_collected') }}">
+                <button class="btn btn-primary btn-small" type="submit">Mark as Collected</button>
+            </form>
+            {% elif item.request_status == 'Delivered' and item.delivery_option == 'Donor Delivery' %}
+            <p class="detail-line">The donor marked this as delivered. Confirm once you have received the food.</p>
+            <form method="POST" action="{{ url_for('confirm_handover', request_id=item.request_id, action='confirm_received') }}">
+                <button class="btn btn-primary btn-small" type="submit">Confirm Received</button>
+            </form>
+            {% elif item.request_status == 'Approved' and item.delivery_option == 'Donor Delivery' %}
+            <p class="detail-line">Waiting for the donor to deliver the food.</p>
+            {% elif item.request_status == 'Collected' and item.delivery_option == 'Self Pickup' %}
+            <p class="detail-line">Pickup marked. Waiting for the donor to confirm handover.</p>
+            {% elif item.request_status == 'Completed' %}
+            <p class="detail-line">Handover confirmed by both sides. Request completed.</p>
+            {% endif %}
+        </article>
+        {% endfor %}
+    </div>
     {% else %}
-        <p>You have not sent any food requests yet.</p>
-    {% endfor %}
-
-    <p><a href="{{ url_for('browse_food') }}">Browse More Food</a></p>
-    <p><a href="{{ url_for('dashboard') }}">Back to Dashboard</a></p>
-</body>
-</html>
+    <div class="empty-state">
+        <span>📝</span>
+        <h3>No requests yet</h3>
+        <p>Your submitted food requests will appear here.</p>
+        <a class="btn btn-primary" href="{{ url_for('browse_food') }}">Browse Food</a>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

@@ -1,38 +1,58 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Manage Food Requests - FoodConnect</title>
-</head>
-<body>
-    <h1>Food Requests for My Donations</h1>
+{% extends "base.html" %}
+{% block title %}Manage Requests | FoodConnect{% endblock %}
+{% block content %}
+<section class="content-wrap">
+    <div class="page-heading">
+        <span class="eyebrow">Donor workspace</span>
+        <h1>Manage Requests</h1>
+        <p>Review requests and confirm food handovers.</p>
+    </div>
 
-    {% for item in requests_list %}
-        <section>
-            <h3>{{ item["food_name"] }}</h3>
-            <p>Receiver: {{ item["receiver_name"] }}</p>
-            <p>Requested quantity: {{ item["requested_quantity"] }}</p>
-            <p>Currently available quantity: {{ item["available_quantity"] }}</p>
-            <p>Request date: {{ item["requested_at"] }}</p>
-            <p>Status: <strong>{{ item["request_status"] }}</strong></p>
+    {% if requests_list %}
+    <div class="listing-grid">
+        {% for item in requests_list %}
+        <article class="listing-card">
+            <span class="status-pill">{{ item.request_status }}</span>
+            <h3>{{ item.food_name }}</h3>
+            <div class="detail-line"><strong>Receiver:</strong> {{ item.receiver_name }}</div>
+            <div class="detail-line"><strong>Quantity requested:</strong> {{ item.requested_quantity }}</div>
+            <div class="detail-line"><strong>Available quantity:</strong> {{ item.available_quantity }}</div>
+            <div class="detail-line"><strong>Handover:</strong> {{ item.delivery_option }}</div>
+            <div class="detail-line"><strong>Requested at:</strong> {{ item.requested_at }}</div>
 
-            {% if item["request_status"] == "Pending" %}
-                <form method="POST"
-                      action="{{ url_for('update_request', request_id=item['request_id'], action='approve') }}">
-                    <button type="submit">Approve</button>
+            {% if item.request_status == 'Pending' %}
+            <div class="card-actions">
+                <form method="POST" action="{{ url_for('update_request', request_id=item.request_id, action='approve') }}">
+                    <button class="btn btn-primary btn-small" type="submit">Approve</button>
                 </form>
-                <form method="POST"
-                      action="{{ url_for('update_request', request_id=item['request_id'], action='reject') }}">
-                    <button type="submit">Reject</button>
+                <form method="POST" action="{{ url_for('update_request', request_id=item.request_id, action='reject') }}">
+                    <button class="btn btn-danger btn-small" type="submit">Reject</button>
                 </form>
+            </div>
+            {% elif item.request_status == 'Approved' and item.delivery_option == 'Donor Delivery' %}
+            <p class="detail-line">After delivering the food, confirm it below.</p>
+            <form method="POST" action="{{ url_for('confirm_handover', request_id=item.request_id, action='mark_delivered') }}">
+                <button class="btn btn-primary btn-small" type="submit">Mark as Delivered</button>
+            </form>
+            {% elif item.request_status == 'Collected' and item.delivery_option == 'Self Pickup' %}
+            <p class="detail-line">Receiver has marked the food as collected. Confirm that you handed it over.</p>
+            <form method="POST" action="{{ url_for('confirm_handover', request_id=item.request_id, action='confirm_handover') }}">
+                <button class="btn btn-primary btn-small" type="submit">Confirm Handover</button>
+            </form>
+            {% elif item.request_status == 'Delivered' and item.delivery_option == 'Donor Delivery' %}
+            <p class="detail-line">Waiting for receiver to confirm receipt.</p>
+            {% elif item.request_status == 'Completed' %}
+            <p class="detail-line">Both sides confirmed. This request is completed.</p>
             {% endif %}
-        </section>
-        <hr>
+        </article>
+        {% endfor %}
+    </div>
     {% else %}
-        <p>No food requests received yet.</p>
-    {% endfor %}
-
-    <p><a href="{{ url_for('dashboard') }}">Back to Dashboard</a></p>
-</body>
-</html>
+    <div class="empty-state">
+        <span>📬</span>
+        <h3>No requests received</h3>
+        <p>Requests for your donations will appear here.</p>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

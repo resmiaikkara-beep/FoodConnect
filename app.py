@@ -36,7 +36,7 @@ def parse_availability(value):
 
 
 def ensure_food_listing_columns():
-    """Add the handover field safely to existing databases."""
+    """Add required listing columns safely to an existing database."""
     connection = get_db_connection()
     try:
         columns = {
@@ -132,7 +132,6 @@ def login():
             except (ValueError, TypeError):
                 password_valid = False
 
-            # Upgrade old plain-text passwords when an old account logs in.
             if not password_valid and stored_password == password:
                 password_valid = True
                 connection.execute(
@@ -361,7 +360,6 @@ def delete_food(food_id):
     return redirect(url_for("my_donations"))
 
 
-# RECEIVER: browse available food and submit a request.
 @app.route("/browse_food", methods=["GET"])
 def browse_food():
     if "user_id" not in session:
@@ -458,7 +456,6 @@ def request_food(food_id):
     return redirect(url_for("my_requests"))
 
 
-# RECEIVER: view request history and current status.
 @app.route("/my_requests")
 def my_requests():
     if "user_id" not in session:
@@ -481,7 +478,6 @@ def my_requests():
     return render_template("my_requests.html", requests_list=requests_list)
 
 
-# DONOR: see requests made for the donor's own listings.
 @app.route("/manage_requests")
 def manage_requests():
     if "user_id" not in session:
@@ -519,8 +515,6 @@ def update_request(request_id, action):
 
     connection = get_db_connection()
     try:
-        # Lock the write transaction before checking quantity to avoid
-        # approving two requests against the same remaining quantity.
         connection.execute("BEGIN IMMEDIATE")
         req = connection.execute("""
             SELECT fr.request_id, fr.food_id, fr.requested_quantity,
@@ -554,10 +548,7 @@ def update_request(request_id, action):
                 flash("Not enough quantity remains to approve this request.")
             else:
                 remaining = float(req["quantity"]) - float(req["requested_quantity"])
-                new_status = "Unavailable" if remaining <= 0 else "Available"
                 if remaining <= 0:
-                    # The schema requires quantity > 0, so mark the listing
-                    # unavailable instead of writing zero into that column.
                     connection.execute("""
                         UPDATE food_listings SET status = 'Unavailable'
                         WHERE food_id = ?
@@ -572,13 +563,88 @@ def update_request(request_id, action):
                     WHERE request_id = ?
                 """, (request_id,))
                 connection.commit()
-                flash("Request approved and available quantity updated.")
+                flash("Request approved. Complete the handover after delivery or pickup.")
     except sqlite3.Error as error:
         connection.rollback()
         flash("Could not update request: " + str(error))
     finally:
         connection.close()
     return redirect(url_for("manage_requests"))
+
+
+@app.route("/confirm_handover/<int:request_id>/<action>", methods=["POST"])
+def confirm_handover(request_id, action):
+    """Two-party handover confirmation for donor delivery and receiver pickup."""
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    allowed_actions = (
+        "mark_delivered", "confirm_received",
+        "mark_collected", "confirm_handover"
+    )
+    if action not in allowed_actions:
+        flash("Invalid handover action.")
+        return redirect(url_for("dashboard"))
+
+    connection = get_db_connection()
+    try:
+        connection.execute("BEGIN IMMEDIATE")
+        req = connection.execute("""
+            SELECT fr.request_id, fr.request_status, fr.receiver_id,
+                   fl.donor_id, fl.delivery_option
+            FROM food_requests fr
+            JOIN food_listings fl ON fl.food_id = fr.food_id
+            WHERE fr.request_id = ?
+        """, (request_id,)).fetchone()
+
+        if req is None:
+            connection.rollback()
+            flash("Request not found.")
+        else:
+            user_id = session["user_id"]
+            role = session.get("role")
+            current_status = req["request_status"]
+            handover = req["delivery_option"] or "Self Pickup"
+            new_status = None
+            message = None
+
+            if action == "mark_delivered":
+                if user_id == req["donor_id"] and role in ("Donor", "Both") and handover == "Donor Delivery" and current_status == "Approved":
+                    new_status = "Delivered"
+                    message = "Delivery marked. Waiting for receiver confirmation."
+            elif action == "confirm_received":
+                if user_id == req["receiver_id"] and role in ("Receiver", "Both") and handover == "Donor Delivery" and current_status == "Delivered":
+                    new_status = "Completed"
+                    message = "Receipt confirmed. Request completed."
+            elif action == "mark_collected":
+                if user_id == req["receiver_id"] and role in ("Receiver", "Both") and handover == "Self Pickup" and current_status == "Approved":
+                    new_status = "Collected"
+                    message = "Pickup marked. Waiting for donor handover confirmation."
+            elif action == "confirm_handover":
+                if user_id == req["donor_id"] and role in ("Donor", "Both") and handover == "Self Pickup" and current_status == "Collected":
+                    new_status = "Completed"
+                    message = "Handover confirmed. Request completed."
+
+            if new_status:
+                connection.execute("""
+                    UPDATE food_requests
+                    SET request_status = ?
+                    WHERE request_id = ?
+                """, (new_status, request_id))
+                connection.commit()
+                flash(message)
+            else:
+                connection.rollback()
+                flash("This confirmation is not available for your account or the current request status.")
+    except sqlite3.Error as error:
+        connection.rollback()
+        flash("Could not confirm handover: " + str(error))
+    finally:
+        connection.close()
+
+    if session.get("role") in ("Donor", "Both"):
+        return redirect(url_for("manage_requests"))
+    return redirect(url_for("my_requests"))
 
 
 if __name__ == "__main__":
