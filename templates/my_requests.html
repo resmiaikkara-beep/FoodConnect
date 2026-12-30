@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% block title %}My Requests | FoodConnect{% endblock %}
+
 {% block content %}
 <section class="content-wrap">
+
     <div class="page-heading">
         <span class="eyebrow">Receiver workspace</span>
         <h1>My Food Requests</h1>
@@ -11,10 +13,20 @@
 
     {% if requests_list %}
     <div class="listing-grid">
+
         {% for item in requests_list %}
         <article class="listing-card">
+
+            <img
+                src="{{ url_for('static', filename='uploads/' ~ item.food_image) if item.food_image else url_for('static', filename='images/default-food.svg') }}"
+                alt="{{ item.food_name }}"
+                style="width: 100%; height: 190px; object-fit: cover; border-radius: 12px; margin-bottom: 15px;"
+            >
+
             <span class="status-pill">{{ item.request_status }}</span>
+
             <h3>{{ item.food_name }}</h3>
+
             <div class="detail-line"><strong>Donor:</strong> {{ item.donor_name }}</div>
             <div class="detail-line"><strong>Location:</strong> {{ item.pickup_location }}</div>
             <div class="detail-line"><strong>Handover:</strong> {{ item.delivery_option }}</div>
@@ -26,21 +38,28 @@
             <form method="POST" action="{{ url_for('confirm_handover', request_id=item.request_id, action='mark_collected') }}">
                 <button class="btn btn-primary btn-small" type="submit">Mark as Collected</button>
             </form>
+
             {% elif item.request_status == 'Delivered' and item.delivery_option == 'Donor Delivery' %}
             <p class="detail-line">The donor marked this as delivered. Confirm once you have received the food.</p>
             <form method="POST" action="{{ url_for('confirm_handover', request_id=item.request_id, action='confirm_received') }}">
                 <button class="btn btn-primary btn-small" type="submit">Confirm Received</button>
             </form>
+
             {% elif item.request_status == 'Approved' and item.delivery_option == 'Donor Delivery' %}
             <p class="detail-line">Waiting for the donor to deliver the food.</p>
+
             {% elif item.request_status == 'Collected' and item.delivery_option == 'Self Pickup' %}
             <p class="detail-line">Pickup marked. Waiting for the donor to confirm handover.</p>
+
             {% elif item.request_status == 'Completed' %}
             <p class="detail-line">Handover confirmed by both sides. Request completed.</p>
             {% endif %}
+
         </article>
         {% endfor %}
+
     </div>
+
     {% else %}
     <div class="empty-state">
         <span>📝</span>
@@ -49,5 +68,6 @@
         <a class="btn btn-primary" href="{{ url_for('browse_food') }}">Browse Food</a>
     </div>
     {% endif %}
+
 </section>
 {% endblock %}

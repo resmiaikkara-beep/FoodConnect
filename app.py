@@ -6,13 +6,54 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from datetime import datetime
 from zoneinfo import ZoneInfo
 import sqlite3
-
+import os
+import uuid
+from werkzeug.utils import secure_filename
 from database.db import get_db_connection, create_tables
 
 
 app = Flask(__name__)
 app.secret_key = "foodconnect_secret_key"
+UPLOAD_FOLDER = os.path.join(app.root_path, "static", "uploads")
+ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
+MAX_IMAGE_SIZE = 5 * 1024 * 1024
 
+app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
+app.config["MAX_CONTENT_LENGTH"] = MAX_IMAGE_SIZE
+
+
+def allowed_image(filename):
+    return (
+        "." in filename
+        and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
+    )
+
+
+def save_food_image(file):
+    if not file or not file.filename:
+        return None
+
+    if not allowed_image(file.filename):
+        raise ValueError("Only JPG, JPEG, PNG and WEBP images are allowed.")
+
+    os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
+
+    extension = secure_filename(file.filename).rsplit(".", 1)[1].lower()
+    filename = f"{uuid.uuid4().hex}.{extension}"
+
+    file.save(os.path.join(app.config["UPLOAD_FOLDER"], filename))
+    return filename
+
+
+def delete_food_image(filename):
+    if not filename:
+        return
+
+    safe_name = os.path.basename(filename)
+    image_path = os.path.join(app.config["UPLOAD_FOLDER"], safe_name)
+
+    if os.path.isfile(image_path):
+        os.remove(image_path)
 INDIA_TZ = ZoneInfo("Asia/Kolkata")
 
 
@@ -36,23 +77,37 @@ def parse_availability(value):
 
 
 def ensure_food_listing_columns():
-    """Add required listing columns safely to an existing database."""
+    """Safely add required columns to an existing database."""
     connection = get_db_connection()
+
     try:
         columns = {
             row["name"]
-            for row in connection.execute("PRAGMA table_info(food_listings)").fetchall()
+            for row in connection.execute(
+                "PRAGMA table_info(food_listings)"
+            ).fetchall()
         }
+
         if "delivery_option" not in columns:
-            connection.execute(
-                "ALTER TABLE food_listings ADD COLUMN delivery_option TEXT DEFAULT 'Self Pickup'"
-            )
+            connection.execute("""
+                ALTER TABLE food_listings
+                ADD COLUMN delivery_option TEXT DEFAULT 'Self Pickup'
+            """)
+
+        if "food_image" not in columns:
+            connection.execute("""
+                ALTER TABLE food_listings
+                ADD COLUMN food_image TEXT
+            """)
+
         connection.execute("""
             UPDATE food_listings
             SET delivery_option = 'Self Pickup'
             WHERE delivery_option IS NULL OR TRIM(delivery_option) = ''
         """)
+
         connection.commit()
+
     finally:
         connection.close()
 
@@ -170,6 +225,7 @@ def logout():
 def add_food():
     if "user_id" not in session:
         return redirect(url_for("login"))
+
     if not donor_access():
         flash("Donor access is required.")
         return redirect(url_for("dashboard"))
@@ -179,7 +235,9 @@ def add_food():
         quantity_text = request.form.get("quantity", "").strip()
         description = request.form.get("food_description", "").strip()
         pickup_location = request.form.get("pickup_location", "").strip()
-        delivery_option = request.form.get("delivery_option", "Self Pickup").strip()
+        delivery_option = request.form.get(
+            "delivery_option", "Self Pickup"
+        ).strip()
         available_until_text = request.form.get("available_until", "")
 
         try:
@@ -191,6 +249,7 @@ def add_food():
             return redirect(url_for("add_food"))
 
         selected_time = parse_availability(available_until_text)
+
         if delivery_option not in ("Self Pickup", "Donor Delivery"):
             flash("Please select a valid pickup or delivery option.")
             return redirect(url_for("add_food"))
@@ -199,33 +258,57 @@ def add_food():
             flash("Please enter valid food details and future availability time.")
             return redirect(url_for("add_food"))
 
+        image_file = request.files.get("food_image")
+
+        try:
+            image_filename = save_food_image(image_file)
+        except ValueError as error:
+            flash(str(error))
+            return redirect(url_for("add_food"))
+
         available_until = selected_time.strftime("%Y-%m-%dT%H:%M")
         expiry_date = selected_time.strftime("%Y-%m-%d")
+
         connection = get_db_connection()
+
         try:
             connection.execute("""
                 INSERT INTO food_listings (
                     donor_id, food_name, quantity, food_description,
                     pickup_location, expiry_date, status, available_until,
-                    delivery_option
+                    delivery_option, food_image
                 )
-                VALUES (?, ?, ?, ?, ?, ?, 'Available', ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, 'Available', ?, ?, ?)
             """, (
-                session["user_id"], food_name, quantity, description,
-                pickup_location, expiry_date, available_until, delivery_option
+                session["user_id"],
+                food_name,
+                quantity,
+                description,
+                pickup_location,
+                expiry_date,
+                available_until,
+                delivery_option,
+                image_filename
             ))
+
             connection.commit()
             flash("Food donation added successfully.")
+
         except sqlite3.Error as error:
             connection.rollback()
+
+            if image_filename:
+                delete_food_image(image_filename)
+
             flash("Could not save donation: " + str(error))
-            connection.close()
             return redirect(url_for("add_food"))
-        connection.close()
+
+        finally:
+            connection.close()
+
         return redirect(url_for("my_donations"))
 
     return render_template("add_food.html", now=india_now_for_form())
-
 
 @app.route("/my_donations")
 def my_donations():
@@ -265,10 +348,12 @@ def my_donations():
 def edit_food(food_id):
     if "user_id" not in session:
         return redirect(url_for("login"))
+
     if not donor_access():
         return redirect(url_for("dashboard"))
 
     connection = get_db_connection()
+
     food = connection.execute("""
         SELECT * FROM food_listings
         WHERE food_id = ? AND donor_id = ?
@@ -284,7 +369,9 @@ def edit_food(food_id):
         quantity_text = request.form.get("quantity", "").strip()
         description = request.form.get("food_description", "").strip()
         pickup_location = request.form.get("pickup_location", "").strip()
-        delivery_option = request.form.get("delivery_option", "Self Pickup").strip()
+        delivery_option = request.form.get(
+            "delivery_option", "Self Pickup"
+        ).strip()
         available_until_text = request.form.get("available_until", "")
 
         try:
@@ -297,6 +384,7 @@ def edit_food(food_id):
             return redirect(url_for("edit_food", food_id=food_id))
 
         selected_time = parse_availability(available_until_text)
+
         if delivery_option not in ("Self Pickup", "Donor Delivery"):
             connection.close()
             flash("Please select a valid pickup or delivery option.")
@@ -307,26 +395,66 @@ def edit_food(food_id):
             flash("Please enter valid food details and availability time.")
             return redirect(url_for("edit_food", food_id=food_id))
 
-        connection.execute("""
-            UPDATE food_listings
-            SET food_name = ?, quantity = ?, food_description = ?,
-                pickup_location = ?, expiry_date = ?, available_until = ?,
-                delivery_option = ?
-            WHERE food_id = ? AND donor_id = ?
-        """, (
-            food_name, quantity, description, pickup_location,
-            selected_time.strftime("%Y-%m-%d"),
-            selected_time.strftime("%Y-%m-%dT%H:%M"),
-            delivery_option, food_id, session["user_id"]
-        ))
-        connection.commit()
-        connection.close()
-        flash("Donation updated successfully.")
+        old_image = food["food_image"] if "food_image" in food.keys() else None
+        new_image = None
+
+        try:
+            new_image = save_food_image(request.files.get("food_image"))
+        except ValueError as error:
+            connection.close()
+            flash(str(error))
+            return redirect(url_for("edit_food", food_id=food_id))
+
+        image_to_save = new_image if new_image else old_image
+
+        try:
+            connection.execute("""
+                UPDATE food_listings
+                SET food_name = ?, quantity = ?, food_description = ?,
+                    pickup_location = ?, expiry_date = ?,
+                    available_until = ?, delivery_option = ?,
+                    food_image = ?
+                WHERE food_id = ? AND donor_id = ?
+            """, (
+                food_name,
+                quantity,
+                description,
+                pickup_location,
+                selected_time.strftime("%Y-%m-%d"),
+                selected_time.strftime("%Y-%m-%dT%H:%M"),
+                delivery_option,
+                image_to_save,
+                food_id,
+                session["user_id"]
+            ))
+
+            connection.commit()
+
+            if new_image and old_image:
+                delete_food_image(old_image)
+
+            flash("Donation updated successfully.")
+
+        except sqlite3.Error as error:
+            connection.rollback()
+
+            if new_image:
+                delete_food_image(new_image)
+
+            flash("Could not update donation: " + str(error))
+
+        finally:
+            connection.close()
+
         return redirect(url_for("my_donations"))
 
     connection.close()
-    return render_template("edit_food.html", food=food, now=india_now_for_form())
 
+    return render_template(
+        "edit_food.html",
+        food=food,
+        now=india_now_for_form()
+    )
 
 @app.route("/toggle_food_status/<int:food_id>", methods=["POST"])
 def toggle_food_status(food_id):
@@ -352,21 +480,39 @@ def toggle_food_status(food_id):
 def delete_food(food_id):
     if "user_id" not in session:
         return redirect(url_for("login"))
+
     connection = get_db_connection()
+
     try:
+        food = connection.execute("""
+            SELECT food_image FROM food_listings
+            WHERE food_id = ? AND donor_id = ?
+        """, (food_id, session["user_id"])).fetchone()
+
+        if food is None:
+            flash("Donation not found.")
+            return redirect(url_for("my_donations"))
+
         connection.execute("""
             DELETE FROM food_listings
             WHERE food_id = ? AND donor_id = ?
         """, (food_id, session["user_id"]))
+
         connection.commit()
+
+        if food["food_image"]:
+            delete_food_image(food["food_image"])
+
         flash("Donation deleted successfully.")
+
     except sqlite3.IntegrityError:
         connection.rollback()
         flash("This donation has existing requests and cannot be deleted.")
+
     finally:
         connection.close()
-    return redirect(url_for("my_donations"))
 
+    return redirect(url_for("my_donations"))
 
 @app.route("/browse_food", methods=["GET"])
 def browse_food():
@@ -464,27 +610,35 @@ def request_food(food_id):
     return redirect(url_for("my_requests"))
 
 
+
 @app.route("/my_requests")
 def my_requests():
     if "user_id" not in session:
         return redirect(url_for("login"))
+
     if not receiver_access():
         flash("Receiver access is required.")
         return redirect(url_for("dashboard"))
 
     connection = get_db_connection()
+
     requests_list = connection.execute("""
-        SELECT fr.*, fl.food_name, fl.pickup_location,
-               fl.delivery_option, u.name AS donor_name
+        SELECT fr.*, fl.food_name, fl.food_image,
+               fl.pickup_location, fl.delivery_option,
+               u.name AS donor_name
         FROM food_requests fr
         JOIN food_listings fl ON fl.food_id = fr.food_id
         JOIN users u ON u.user_id = fl.donor_id
         WHERE fr.receiver_id = ?
         ORDER BY fr.request_id DESC
     """, (session["user_id"],)).fetchall()
-    connection.close()
-    return render_template("my_requests.html", requests_list=requests_list)
 
+    connection.close()
+
+    return render_template(
+        "my_requests.html",
+        requests_list=requests_list
+    )
 
 @app.route("/manage_requests")
 def manage_requests():
