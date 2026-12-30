@@ -249,8 +249,16 @@ def my_donations():
         WHERE donor_id = ?
         ORDER BY food_id DESC
     """, (now_text, session["user_id"])).fetchall()
+
+    # Summary counts are calculated from the same status logic shown in the list.
+    summary = {
+        "total": len(foods),
+        "available": sum(1 for food in foods if food["display_status"] == "Available"),
+        "expired": sum(1 for food in foods if food["display_status"] == "Expired"),
+        "unavailable": sum(1 for food in foods if food["display_status"] == "Unavailable")
+    }
     connection.close()
-    return render_template("my_donations.html", foods=foods)
+    return render_template("my_donations.html", foods=foods, summary=summary)
 
 
 @app.route("/edit_food/<int:food_id>", methods=["GET", "POST"])

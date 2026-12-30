@@ -9,6 +9,25 @@
         <a class="btn btn-primary" href="{{ url_for('add_food') }}">+ Add Food</a>
     </div>
 
+    <div class="listing-grid donation-summary-grid">
+        <article class="listing-card summary-card">
+            <span class="eyebrow">Total donations</span>
+            <h2>{{ summary.total }}</h2>
+        </article>
+        <article class="listing-card summary-card">
+            <span class="eyebrow">Available</span>
+            <h2>{{ summary.available }}</h2>
+        </article>
+        <article class="listing-card summary-card">
+            <span class="eyebrow">Expired</span>
+            <h2>{{ summary.expired }}</h2>
+        </article>
+        <article class="listing-card summary-card">
+            <span class="eyebrow">Unavailable</span>
+            <h2>{{ summary.unavailable }}</h2>
+        </article>
+    </div>
+
     {% if foods %}
     <div class="listing-grid">
         {% for food in foods %}
